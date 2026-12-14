@@ -1,0 +1,21 @@
+# SwiftPM and Xcode
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+
+# App bundles and release assets belong in GitHub Releases.
+dist/
+*.app/
+*.dSYM/
+*.dmg
+*.zip
+SHA256SUMS
+
+# Local files
+.DS_Store
+.env
+.env.*
+*.p12
+*.mobileprovision

@@ -1,0 +1,43 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Match the tag and extract release notes
+        shell: bash
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw Info.plist)
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Expected v$version, got $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          awk -v version="$version" '
+            /^## / { if (found) exit; found = ($2 == version); next }
+            found && NF { hasNotes = 1 }
+            found { print }
+            END { if (!hasNotes) exit 1 }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+      - run: bash build.sh
+      - name: Publish verified packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          cd dist
+          shasum -a 256 -c SHA256SUMS
+          base="QuickJump-${GITHUB_REF_NAME#v}-universal"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "QuickJump $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" \
+            "$base.dmg" "$base.zip" SHA256SUMS
